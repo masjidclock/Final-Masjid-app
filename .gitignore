@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+.playwright-cli/
+.apk-signing-key.pem
+*.apk
+*.zip
+public/assets/aistudio/
+.aistudio/

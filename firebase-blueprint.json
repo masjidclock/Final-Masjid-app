@@ -1,0 +1,570 @@
+{
+  "entities": {
+    "MasjidConfigDoc": {
+      "title": "MasjidConfigDoc",
+      "description": "Live configuration document for a Masjid TV prayer timetable, location, Sehri/Iftar schedule, announcements, and display settings.",
+      "type": "object",
+      "properties": {
+        "masjidName": {
+          "type": "string",
+          "description": "Full display name of the Masjid.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "masjidSub": {
+          "type": "string",
+          "description": "Short subtitle or town name of the Masjid.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "masjidAddr": {
+          "type": "string",
+          "description": "Address of the Masjid.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "annText": {
+          "type": "string",
+          "description": "Bottom announcement marquee text.",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "annOn": {
+          "type": "boolean",
+          "description": "Whether the bottom announcement ticker is enabled."
+        },
+        "mobilePin": {
+          "type": "string",
+          "description": "4-digit PIN protecting Mobile Settings.",
+          "minLength": 4,
+          "maxLength": 4,
+          "pattern": "^[0-9]{4}$"
+        },
+        "payload": {
+          "type": "object",
+          "description": "Structured prayer timings, Ramadan, countdown, location settings, and background notification service diagnostic logs (bgLogs) map."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the authenticated user who created the configuration.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the document was last updated."
+        }
+      },
+      "required": [
+        "masjidName",
+        "masjidSub",
+        "masjidAddr",
+        "annText",
+        "annOn",
+        "mobilePin",
+        "payload",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfileDoc": {
+      "title": "UserProfileDoc",
+      "description": "Private per-user preferences storing the user's active Masjid workspace and followed/saved Masjid codes across devices.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Authenticated user's Firebase UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User's display name for UI greeting.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "activeMasjidId": {
+          "type": "string",
+          "description": "Currently selected Masjid workspace code.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "savedMasjidIds": {
+          "type": "array",
+          "description": "Bounded list (max 20) of Masjid workspace codes saved or followed by the user.",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "maxItems": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "activeMasjidId",
+        "savedMasjidIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminDoc": {
+      "title": "AdminDoc",
+      "description": "Trusted administrator lookup document keyed by user UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Administrator user UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the admin record was created."
+        }
+      },
+      "required": [
+        "uid",
+        "createdAt"
+      ]
+    },
+    "MasjidPresentationDoc": {
+      "title": "MasjidPresentationDoc",
+      "description": "Live Presentation Mode deck manifest, playback controls, and ordered slide IDs synced across Masjid Mobile and TV devices.",
+      "type": "object",
+      "properties": {
+        "masjidId": {
+          "type": "string",
+          "description": "Masjid workspace code matching the document ID.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the owning admin or masjid_pin_admin for default.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "intervalSeconds": {
+          "type": "number",
+          "description": "Auto-advance interval in seconds (4..180)."
+        },
+        "transition": {
+          "type": "string",
+          "enum": ["fade", "slide", "zoom"],
+          "description": "Slide transition animation."
+        },
+        "fitMode": {
+          "type": "string",
+          "enum": ["contain", "cover"],
+          "description": "16:9 slide display scaling mode."
+        },
+        "paused": {
+          "type": "boolean",
+          "description": "Whether slideshow auto-advance is paused."
+        },
+        "loop": {
+          "type": "boolean",
+          "description": "Whether slideshow loops continuously."
+        },
+        "activeDeckId": {
+          "type": "string",
+          "description": "Optional active deck filter ID (empty string means all decks).",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "decks": {
+          "type": "array",
+          "description": "Bounded summary list (max 20) of uploaded decks."
+        },
+        "slideIds": {
+          "type": "array",
+          "description": "Bounded ordered list (max 25) of active slide document IDs."
+        },
+        "revision": {
+          "type": "number",
+          "description": "Monotonic client timestamp revision for cache invalidation."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the presentation manifest was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the presentation manifest was last updated."
+        }
+      },
+      "required": [
+        "masjidId",
+        "ownerId",
+        "intervalSeconds",
+        "transition",
+        "fitMode",
+        "paused",
+        "loop",
+        "activeDeckId",
+        "decks",
+        "slideIds",
+        "revision",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MasjidPresentationSlideDoc": {
+      "title": "MasjidPresentationSlideDoc",
+      "description": "Individual auto-adjusted HD presentation slide synced live between Masjid Mobile and Masjid TV.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Slide document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "masjidId": {
+          "type": "string",
+          "description": "Parent Masjid workspace code.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the owning admin or masjid_pin_admin for default.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deckId": {
+          "type": "string",
+          "description": "Parent deck identifier.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "deckName": {
+          "type": "string",
+          "description": "Display name of the uploaded deck or image.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "title": {
+          "type": "string",
+          "description": "Slide title.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "subtitle": {
+          "type": "string",
+          "description": "Optional auto-adjusted resolution summary or subtitle.",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["image", "pptx", "ppt", "template"],
+          "description": "Origin type of the slide."
+        },
+        "slideIndex": {
+          "type": "number",
+          "description": "Zero-based index of the slide."
+        },
+        "imageDataUrl": {
+          "type": "string",
+          "description": "Compact auto-adjusted raster data URL (capped under 320KB).",
+          "minLength": 1,
+          "maxLength": 320000
+        },
+        "extractedText": {
+          "type": "string",
+          "description": "Optional extracted slide text summary.",
+          "minLength": 0,
+          "maxLength": 600
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether the slide is visible in the slideshow."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the slide was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the slide was last updated."
+        }
+      },
+      "required": [
+        "id",
+        "masjidId",
+        "ownerId",
+        "deckId",
+        "deckName",
+        "title",
+        "subtitle",
+        "sourceType",
+        "slideIndex",
+        "imageDataUrl",
+        "extractedText",
+        "enabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MasjidCoAdminDoc": {
+      "title": "MasjidCoAdminDoc",
+      "description": "Delegated Co-Admin entry allowing a trusted user to manage a Masjid using their own verified Google account without sharing the owner's email/password.",
+      "type": "object",
+      "properties": {
+        "emailKey": {
+          "type": "string",
+          "description": "Deterministic Firestore-safe encoded key derived from the Co-Admin's lowercase email.",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "masjidId": {
+          "type": "string",
+          "description": "Parent Masjid workspace code.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the Masjid owner who granted Co-Admin access.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "description": "Co-Admin's lowercase Google email address (strictly isolated PII readable only by owner/admin or matching verified user).",
+          "minLength": 5,
+          "maxLength": 96
+        },
+        "label": {
+          "type": "string",
+          "description": "Human-friendly role label such as Imam Sahab or Muazzin.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when Co-Admin access was granted."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when Co-Admin entry was last updated."
+        }
+      },
+      "required": [
+        "emailKey",
+        "masjidId",
+        "ownerId",
+        "email",
+        "label",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MasjidAccessKeyDoc": {
+      "title": "MasjidAccessKeyDoc",
+      "description": "Revocable SHA-256 hashed Delegated Admin Access Key allowing Android APK devices or trusted delegates to publish prayer updates without Google email/password sharing.",
+      "type": "object",
+      "properties": {
+        "keyHash": {
+          "type": "string",
+          "description": "Lowercase 64-character SHA-256 hex digest of the high-entropy access key (raw key is never stored).",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "masjidId": {
+          "type": "string",
+          "description": "Parent Masjid workspace code.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the Masjid owner who generated this key.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "description": "Descriptive label for the key (e.g., Imam Phone APK or My Android Phone).",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "keyPreview": {
+          "type": "string",
+          "description": "Non-secret masked preview (e.g. MSJ-7K4P-****-****-V3N6) for owner key management.",
+          "minLength": 8,
+          "maxLength": 40
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether this delegated access key is currently active."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the access key was generated."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the access key was last updated."
+        }
+      },
+      "required": [
+        "keyHash",
+        "masjidId",
+        "ownerId",
+        "label",
+        "keyPreview",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ApkAuthSessionDoc": {
+      "title": "ApkAuthSessionDoc",
+      "description": "Short-lived, single-use, end-to-end encrypted Chrome-to-APK Google Sign-In handoff payload keyed by a 256-bit SHA-256 derived document ID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the signed-in Google user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "masjidId": {
+          "type": "string",
+          "description": "Target Masjid workspace code for the sign-in handoff.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ciphertext": {
+          "type": "string",
+          "description": "Base64-encoded ciphertext encrypted with the APK ephemeral handoff secret.",
+          "minLength": 16,
+          "maxLength": 12000
+        },
+        "mac": {
+          "type": "string",
+          "description": "64-char lowercase SHA-256 integrity authentication tag over the ciphertext.",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "expiresAtMs": {
+          "type": "number",
+          "description": "Epoch millisecond timestamp after which the APK rejects the handoff."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the handoff record was written."
+        }
+      },
+      "required": [
+        "uid",
+        "masjidId",
+        "ciphertext",
+        "mac",
+        "expiresAtMs",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/masjid_configs/{configId}": {
+      "schema": {
+        "$ref": "#/entities/MasjidConfigDoc"
+      },
+      "description": "Stores isolated live Masjid TV & Mobile configuration documents per Masjid Code."
+    },
+    "/masjid_configs/{configId}/co_admins/{emailKey}": {
+      "schema": {
+        "$ref": "#/entities/MasjidCoAdminDoc"
+      },
+      "description": "Stores owner-managed Co-Admin records keyed by encoded lowercase email with strict PII isolation."
+    },
+    "/masjid_configs/{configId}/access_keys/{keyHash}": {
+      "schema": {
+        "$ref": "#/entities/MasjidAccessKeyDoc"
+      },
+      "description": "Stores revocable SHA-256 hashed Delegated Admin Access Keys for Android APK and passwordless delegation."
+    },
+    "/masjid_presentations/{configId}": {
+      "schema": {
+        "$ref": "#/entities/MasjidPresentationDoc"
+      },
+      "description": "Stores live Presentation Mode settings, decks, and ordered slide IDs per Masjid Code."
+    },
+    "/masjid_presentations/{configId}/slides/{slideId}": {
+      "schema": {
+        "$ref": "#/entities/MasjidPresentationSlideDoc"
+      },
+      "description": "Stores individual auto-adjusted HD presentation slides for real-time cross-device Mobile-to-TV sync."
+    },
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfileDoc"
+      },
+      "description": "Stores private per-user active and saved Masjid workspace preferences, strictly accessible only by the owning user."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminDoc"
+      },
+      "description": "Stores administrator UIDs for role-based access control."
+    },
+    "/apk_auth_sessions/{sessionDocId}": {
+      "schema": {
+        "$ref": "#/entities/ApkAuthSessionDoc"
+      },
+      "description": "Short-lived, single-use encrypted Chrome-to-APK Google Sign-In handoff documents keyed by 256-bit derived hash."
+    }
+  }
+}

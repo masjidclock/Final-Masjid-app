@@ -1,0 +1,599 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidMasjidCode(id) {
+      return id is string && id.size() >= 1 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidKeyHash(hash) {
+      return hash is string && hash.size() == 64 && hash.matches('^[a-f0-9]{64}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'egsk2026@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function emailToKey(email) {
+      return email.lower().replace('@', '_at_').replace('\\.', '_dot_').replace('\\+', '_plus_');
+    }
+
+    function isMasjidOwnerOrAdmin(configId) {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/masjid_configs/$(configId)) &&
+        (
+          get(/databases/$(database)/documents/masjid_configs/$(configId)).data.ownerId == request.auth.uid ||
+          isAdmin()
+        );
+    }
+
+    function isMasjidCoAdmin(configId) {
+      return isVerifiedUser() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.size() >= 5 &&
+        request.auth.token.email.size() <= 96 &&
+        exists(/databases/$(database)/documents/masjid_configs/$(configId)/co_admins/$(emailToKey(request.auth.token.email)));
+    }
+
+    function isMasjidEditor(configId) {
+      return isMasjidOwnerOrAdmin(configId) || isMasjidCoAdmin(configId);
+    }
+
+    function isDefaultPinAdminConfig(configId) {
+      return configId == 'default';
+    }
+
+    function isValidMasjidConfigDoc(data) {
+      return data.keys().hasAll([
+        'masjidName',
+        'masjidSub',
+        'masjidAddr',
+        'annText',
+        'annOn',
+        'mobilePin',
+        'payload',
+        'ownerId',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'masjidName',
+        'masjidSub',
+        'masjidAddr',
+        'annText',
+        'annOn',
+        'mobilePin',
+        'payload',
+        'ownerId',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.masjidName is string && data.masjidName.size() >= 1 && data.masjidName.size() <= 120 &&
+      data.masjidSub is string && data.masjidSub.size() >= 1 && data.masjidSub.size() <= 80 &&
+      data.masjidAddr is string && data.masjidAddr.size() >= 1 && data.masjidAddr.size() <= 200 &&
+      data.annText is string && data.annText.size() >= 1 && data.annText.size() <= 500 &&
+      data.annOn is bool &&
+      data.mobilePin is string && data.mobilePin.size() == 4 && data.mobilePin.matches('^[0-9]{4}$') &&
+      data.payload is map && data.payload.keys().size() >= 1 && data.payload.keys().size() <= 20 &&
+      data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidCoAdminDoc(data) {
+      return data.keys().hasAll([
+        'emailKey',
+        'masjidId',
+        'ownerId',
+        'email',
+        'label',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'emailKey',
+        'masjidId',
+        'ownerId',
+        'email',
+        'label',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.emailKey is string && data.emailKey.size() >= 3 && data.emailKey.size() <= 128 && data.emailKey.matches('^[a-zA-Z0-9_\\-]+$') &&
+      isValidMasjidCode(data.masjidId) &&
+      isValidId(data.ownerId) &&
+      data.email is string && data.email.size() >= 5 && data.email.size() <= 96 &&
+      data.label is string && data.label.size() >= 1 && data.label.size() <= 80 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAccessKeyDoc(data) {
+      return data.keys().hasAll([
+        'keyHash',
+        'masjidId',
+        'ownerId',
+        'label',
+        'keyPreview',
+        'active',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'keyHash',
+        'masjidId',
+        'ownerId',
+        'label',
+        'keyPreview',
+        'active',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidKeyHash(data.keyHash) &&
+      isValidMasjidCode(data.masjidId) &&
+      isValidId(data.ownerId) &&
+      data.label is string && data.label.size() >= 1 && data.label.size() <= 80 &&
+      data.keyPreview is string && data.keyPreview.size() >= 8 && data.keyPreview.size() <= 40 &&
+      data.active is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPresentationDoc(data) {
+      return data.keys().hasAll([
+        'masjidId',
+        'ownerId',
+        'intervalSeconds',
+        'transition',
+        'fitMode',
+        'paused',
+        'loop',
+        'activeDeckId',
+        'decks',
+        'slideIds',
+        'revision',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'masjidId',
+        'ownerId',
+        'intervalSeconds',
+        'transition',
+        'fitMode',
+        'paused',
+        'loop',
+        'activeDeckId',
+        'decks',
+        'slideIds',
+        'revision',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidMasjidCode(data.masjidId) &&
+      isValidId(data.ownerId) &&
+      data.intervalSeconds is number && data.intervalSeconds >= 4 && data.intervalSeconds <= 180 &&
+      data.transition is string && data.transition.size() >= 4 && data.transition.size() <= 10 &&
+      data.transition in ['fade', 'slide', 'zoom'] &&
+      data.fitMode is string && data.fitMode.size() >= 5 && data.fitMode.size() <= 10 &&
+      data.fitMode in ['contain', 'cover'] &&
+      data.paused is bool &&
+      data.loop is bool &&
+      data.activeDeckId is string && data.activeDeckId.size() <= 128 &&
+      data.decks is list && data.decks.size() <= 20 &&
+      (data.decks.size() == 0 || data.decks[0] is map) &&
+      data.slideIds is list && data.slideIds.size() <= 25 &&
+      (data.slideIds.size() == 0 || isValidId(data.slideIds[0])) &&
+      data.revision is number && data.revision >= 0 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPresentationSlideDoc(data) {
+      return data.keys().hasAll([
+        'id',
+        'masjidId',
+        'ownerId',
+        'deckId',
+        'deckName',
+        'title',
+        'subtitle',
+        'sourceType',
+        'slideIndex',
+        'imageDataUrl',
+        'extractedText',
+        'enabled',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'id',
+        'masjidId',
+        'ownerId',
+        'deckId',
+        'deckName',
+        'title',
+        'subtitle',
+        'sourceType',
+        'slideIndex',
+        'imageDataUrl',
+        'extractedText',
+        'enabled',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.id) &&
+      isValidMasjidCode(data.masjidId) &&
+      isValidId(data.ownerId) &&
+      data.deckId is string && data.deckId.size() >= 1 && data.deckId.size() <= 128 &&
+      data.deckName is string && data.deckName.size() >= 1 && data.deckName.size() <= 120 &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+      data.subtitle is string && data.subtitle.size() <= 160 &&
+      data.sourceType is string && data.sourceType.size() >= 3 && data.sourceType.size() <= 12 &&
+      data.sourceType in ['image', 'pptx', 'ppt', 'template'] &&
+      data.slideIndex is number && data.slideIndex >= 0 && data.slideIndex <= 200 &&
+      data.imageDataUrl is string && data.imageDataUrl.size() >= 24 && data.imageDataUrl.size() <= 320000 &&
+      (
+        data.imageDataUrl[0:23] == 'data:image/jpeg;base64,' ||
+        data.imageDataUrl[0:22] == 'data:image/jpg;base64,' ||
+        data.imageDataUrl[0:22] == 'data:image/png;base64,' ||
+        data.imageDataUrl[0:23] == 'data:image/webp;base64,' ||
+        data.imageDataUrl[0:22] == 'data:image/gif;base64,'
+      ) &&
+      data.extractedText is string && data.extractedText.size() <= 600 &&
+      data.enabled is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfileDoc(data) {
+      return data.keys().hasAll([
+        'uid',
+        'displayName',
+        'activeMasjidId',
+        'savedMasjidIds',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid',
+        'displayName',
+        'activeMasjidId',
+        'savedMasjidIds',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+      isValidMasjidCode(data.activeMasjidId) &&
+      data.savedMasjidIds is list && data.savedMasjidIds.size() <= 20 &&
+      (data.savedMasjidIds.size() == 0 || isValidMasjidCode(data.savedMasjidIds[0])) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAdminDoc(data) {
+      return data.keys().hasAll(['uid', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'createdAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidApkAuthSessionDoc(data) {
+      return data.keys().hasAll([
+        'uid',
+        'masjidId',
+        'ciphertext',
+        'mac',
+        'expiresAtMs',
+        'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid',
+        'masjidId',
+        'ciphertext',
+        'mac',
+        'expiresAtMs',
+        'createdAt'
+      ]) &&
+      isValidId(data.uid) &&
+      isValidMasjidCode(data.masjidId) &&
+      data.ciphertext is string && data.ciphertext.size() >= 16 && data.ciphertext.size() <= 12000 &&
+      isValidKeyHash(data.mac) &&
+      data.expiresAtMs is number && data.expiresAtMs > 0 &&
+      data.createdAt is timestamp;
+    }
+
+    match /masjid_configs/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isValidId(configId) &&
+        isValidMasjidConfigDoc(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (configId != 'default' && isVerifiedUser() && incoming().ownerId == request.auth.uid) ||
+          (isDefaultPinAdminConfig(configId) && incoming().ownerId == 'masjid_pin_admin') ||
+          (configId == 'default' && isAdmin() && (incoming().ownerId == request.auth.uid || incoming().ownerId == 'masjid_pin_admin'))
+        );
+
+      allow update: if isValidId(configId) &&
+        isValidMasjidConfigDoc(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'masjidName',
+          'masjidSub',
+          'masjidAddr',
+          'annText',
+          'annOn',
+          'mobilePin',
+          'payload',
+          'updatedAt'
+        ]) && (
+          isDefaultPinAdminConfig(configId) ||
+          (isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin() || isMasjidCoAdmin(configId)))
+        );
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(configId) &&
+        configId != 'default' &&
+        (existing().ownerId == request.auth.uid || isAdmin());
+
+      match /co_admins/{emailKey} {
+        allow get: if isVerifiedUser() &&
+          isValidMasjidCode(configId) &&
+          isValidId(emailKey) &&
+          (
+            isMasjidOwnerOrAdmin(configId) ||
+            (request.auth.token.email is string && emailToKey(request.auth.token.email) == emailKey)
+          );
+        allow list: if isVerifiedUser() &&
+          (resource.data.ownerId == request.auth.uid || request.auth.token.email == 'egsk2026@gmail.com');
+
+        allow create: if isVerifiedUser() &&
+          isValidMasjidCode(configId) &&
+          isValidId(emailKey) &&
+          isValidCoAdminDoc(incoming()) &&
+          incoming().masjidId == configId &&
+          incoming().emailKey == emailKey &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isMasjidOwnerOrAdmin(configId);
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser() &&
+          isValidMasjidCode(configId) &&
+          isValidId(emailKey) &&
+          isMasjidOwnerOrAdmin(configId);
+      }
+
+      match /access_keys/{keyHash} {
+        allow get: if isValidMasjidCode(configId) && isValidKeyHash(keyHash);
+        allow list: if isVerifiedUser() &&
+          (resource.data.ownerId == request.auth.uid || request.auth.token.email == 'egsk2026@gmail.com');
+
+        allow create: if isVerifiedUser() &&
+          isValidMasjidCode(configId) &&
+          isValidKeyHash(keyHash) &&
+          isValidAccessKeyDoc(incoming()) &&
+          incoming().keyHash == keyHash &&
+          incoming().masjidId == configId &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().active == true &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isMasjidOwnerOrAdmin(configId);
+
+        allow update: if isVerifiedUser() &&
+          isValidMasjidCode(configId) &&
+          isValidKeyHash(keyHash) &&
+          isValidAccessKeyDoc(incoming()) &&
+          incoming().keyHash == existing().keyHash &&
+          incoming().masjidId == existing().masjidId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().keyPreview == existing().keyPreview &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['active', 'label', 'updatedAt']) &&
+          isMasjidOwnerOrAdmin(configId);
+
+        allow delete: if isVerifiedUser() &&
+          isValidMasjidCode(configId) &&
+          isValidKeyHash(keyHash) &&
+          isMasjidOwnerOrAdmin(configId);
+      }
+    }
+
+    match /masjid_presentations/{configId} {
+      allow get: if isValidMasjidCode(configId);
+      allow list: if false;
+
+      allow create: if isValidMasjidCode(configId) &&
+        isValidPresentationDoc(incoming()) &&
+        incoming().masjidId == configId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (isDefaultPinAdminConfig(configId) && incoming().ownerId == 'masjid_pin_admin') ||
+          (isMasjidEditor(configId) && (incoming().ownerId == request.auth.uid || (configId == 'default' && (isAdmin() || isMasjidCoAdmin(configId)) && incoming().ownerId == 'masjid_pin_admin')))
+        );
+
+      allow update: if isValidMasjidCode(configId) &&
+        isValidPresentationDoc(incoming()) &&
+        incoming().masjidId == existing().masjidId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'intervalSeconds',
+          'transition',
+          'fitMode',
+          'paused',
+          'loop',
+          'activeDeckId',
+          'decks',
+          'slideIds',
+          'revision',
+          'updatedAt'
+        ]) && (
+          isDefaultPinAdminConfig(configId) ||
+          isMasjidEditor(configId)
+        );
+
+      allow delete: if isValidMasjidCode(configId) &&
+        configId != 'default' &&
+        isMasjidOwnerOrAdmin(configId);
+
+      match /slides/{slideId} {
+        allow get: if isValidMasjidCode(configId) && isValidId(slideId);
+        allow list: if false;
+
+        allow create: if isValidMasjidCode(configId) &&
+          isValidId(slideId) &&
+          isValidPresentationSlideDoc(incoming()) &&
+          incoming().id == slideId &&
+          incoming().masjidId == configId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time && (
+            (isDefaultPinAdminConfig(configId) && incoming().ownerId == 'masjid_pin_admin') ||
+            (isMasjidEditor(configId) && (incoming().ownerId == request.auth.uid || (configId == 'default' && (isAdmin() || isMasjidCoAdmin(configId)) && incoming().ownerId == 'masjid_pin_admin')))
+          );
+
+        allow update: if isValidMasjidCode(configId) &&
+          isValidId(slideId) &&
+          isValidPresentationSlideDoc(incoming()) &&
+          incoming().id == existing().id &&
+          incoming().masjidId == existing().masjidId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'deckId',
+            'deckName',
+            'title',
+            'subtitle',
+            'sourceType',
+            'slideIndex',
+            'imageDataUrl',
+            'extractedText',
+            'enabled',
+            'updatedAt'
+          ]) && (
+            isDefaultPinAdminConfig(configId) ||
+            isMasjidEditor(configId)
+          );
+
+        allow delete: if isValidMasjidCode(configId) &&
+          isValidId(slideId) && (
+            isDefaultPinAdminConfig(configId) ||
+            isMasjidEditor(configId)
+          );
+      }
+    }
+
+    match /users/{userId} {
+      allow get: if isVerifiedUser() &&
+        isValidId(userId) &&
+        (request.auth.uid == userId || isAdmin());
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfileDoc(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfileDoc(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'activeMasjidId',
+          'savedMasjidIds',
+          'updatedAt'
+        ]);
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(userId) &&
+        (request.auth.uid == userId || isAdmin());
+    }
+
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() &&
+        isValidId(adminId) &&
+        (request.auth.uid == adminId || isAdmin());
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(adminId) &&
+        isValidAdminDoc(incoming()) &&
+        incoming().uid == adminId &&
+        incoming().createdAt == request.time &&
+        isAdmin();
+
+      allow update: if isVerifiedUser() &&
+        isValidId(adminId) &&
+        isValidAdminDoc(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        isAdmin();
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(adminId) &&
+        isAdmin();
+    }
+
+    match /apk_auth_sessions/{sessionDocId} {
+      allow get: if isValidKeyHash(sessionDocId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidKeyHash(sessionDocId) &&
+        isValidApkAuthSessionDoc(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser() &&
+        isValidKeyHash(sessionDocId) &&
+        (existing().uid == request.auth.uid || isAdmin());
+    }
+  }
+}
